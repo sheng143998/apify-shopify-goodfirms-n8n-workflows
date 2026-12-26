@@ -1,0 +1,102 @@
+{
+  "name": "GoodFirms B2B Agencies Lead Enrichment (Apify -> Google Sheets)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-3",
+      "name": "When clicking Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/expedient_expert_4wi~goodfirms-companies-scraper-fast/run-sync-get-dataset-items?token=YOUR_APIFY_API_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"categorySlug\": \"app-development\",\n  \"country\": \"us\",\n  \"minRating\": 4.5,\n  \"maxItems\": 50,\n  \"maxPages\": 3,\n  \"enrichContacts\": true,\n  \"mcpCompactMode\": true\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "apify-goodfirms-3",
+      "name": "Scrape GoodFirms B2B Agencies (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = [];\nfor (const item of $input.all()) {\n  const c = item.json;\n  const emails = Array.isArray(c.emails) ? c.emails : [];\n  if (!emails.length && !c.linkedin_url && !c.phone) continue;\n  leads.push({\n    json: {\n      company_name: c.name || '',\n      website: c.website || '',\n      primary_email: emails[0] || '',\n      all_emails: emails.join(', '),\n      phone: c.phone || '',\n      linkedin_url: c.linkedin_url || '',\n      location: c.location || '',\n      rating: c.rating ?? '',\n      review_count: c.review_count ?? 0,\n      hourly_rate: c.hourly_rate || '',\n      employees: c.employees || '',\n      founded: c.founded || '',\n      profile_url: c.profile_url || ''\n    }\n  });\n}\nreturn leads;"
+      },
+      "id": "flatten-goodfirms-3",
+      "name": "Flatten Contact-Enriched Agency Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "GoodFirms_US_Agencies",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append-3",
+      "name": "Save Agency Leads to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute Workflow": {
+      "main": [
+        [
+          {
+            "node": "Scrape GoodFirms B2B Agencies (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape GoodFirms B2B Agencies (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Flatten Contact-Enriched Agency Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten Contact-Enriched Agency Leads": {
+      "main": [
+        [
+          {
+            "node": "Save Agency Leads to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

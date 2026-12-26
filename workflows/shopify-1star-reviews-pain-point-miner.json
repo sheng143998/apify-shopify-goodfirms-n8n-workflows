@@ -1,0 +1,102 @@
+{
+  "name": "Shopify App Store 1-Star Reviews Pain-Point Miner (Apify -> Google Sheets)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "When clicking Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/expedient_expert_4wi~shopify-app-store-scraper-fast/run-sync-get-dataset-items?token=YOUR_APIFY_API_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"startUrls\": [\n    { \"url\": \"https://apps.shopify.com/judgeme/reviews\" }\n  ],\n  \"reviewsOnlyMode\": true,\n  \"maxReviewsPerApp\": 50,\n  \"reviewsSortBy\": \"newest\",\n  \"reviewsRatingFilter\": 1,\n  \"mcpCompactMode\": true\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "apify-shopify-reviews-1",
+      "name": "Scrape 1-Star Shopify App Reviews (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  if (!r || !r.review_id) continue;\n  rows.push({\n    json: {\n      app_name: r.app_name || r.app_handle || '',\n      review_id: String(r.review_id),\n      rating: r.rating ?? 1,\n      date: r.date || '',\n      store_author: r.author || '',\n      country: r.country || '',\n      usage_time: r.time_spent_using_app || '',\n      complaint_body: (r.body || '').trim(),\n      has_text: Boolean((r.body || '').trim()),\n      developer_reply: (r.developer_reply || '').trim(),\n      developer_reply_date: r.developer_reply_date || '',\n      app_url: r.app_url || ''\n    }\n  });\n}\nreturn rows;"
+      },
+      "id": "normalize-reviews-1",
+      "name": "Normalize Review Complaints",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Shopify_1Star_Reviews",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append-1",
+      "name": "Append Reviews to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute Workflow": {
+      "main": [
+        [
+          {
+            "node": "Scrape 1-Star Shopify App Reviews (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape 1-Star Shopify App Reviews (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Normalize Review Complaints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Review Complaints": {
+      "main": [
+        [
+          {
+            "node": "Append Reviews to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "name": "Shopify App Developers Email Lead Pipeline (Apify -> Google Sheets)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-2",
+      "name": "When clicking Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/expedient_expert_4wi~shopify-app-store-scraper-fast/run-sync-get-dataset-items?token=YOUR_APIFY_API_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"categorySlug\": \"product-reviews\",\n  \"minRating\": 4.0,\n  \"maxItems\": 50,\n  \"maxPages\": 5,\n  \"includeAppDetails\": true,\n  \"enrichDeveloperContacts\": true,\n  \"mcpCompactMode\": true\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "apify-shopify-apps-2",
+      "name": "Scrape Shopify Apps & Verified Emails (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const seen = new Set();\nconst leads = [];\nfor (const item of $input.all()) {\n  const app = item.json;\n  const emails = Array.isArray(app.emails) ? app.emails : [];\n  if (!emails.length) continue;\n  const primaryEmail = emails[0].toLowerCase();\n  if (seen.has(primaryEmail)) continue;\n  seen.add(primaryEmail);\n  leads.push({\n    json: {\n      app_name: app.name || '',\n      developer_name: app.developer_name || '',\n      primary_email: primaryEmail,\n      all_emails: emails.join(', '),\n      linkedin_url: app.linkedin_url || '',\n      developer_website: app.developer_website || '',\n      rating: app.rating ?? '',\n      review_count: app.review_count ?? 0,\n      built_for_shopify: Boolean(app.built_for_shopify),\n      launch_date: app.launch_date || '',\n      pricing_summary: app.pricing_summary || '',\n      app_url: app.app_url || ''\n    }\n  });\n}\nreturn leads;"
+      },
+      "id": "dedupe-dev-leads-2",
+      "name": "Filter & Deduplicate Verified Developer Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Shopify_Developer_Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-append-2",
+      "name": "Save Developer Leads to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute Workflow": {
+      "main": [
+        [
+          {
+            "node": "Scrape Shopify Apps & Verified Emails (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Shopify Apps & Verified Emails (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter & Deduplicate Verified Developer Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Deduplicate Verified Developer Leads": {
+      "main": [
+        [
+          {
+            "node": "Save Developer Leads to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
